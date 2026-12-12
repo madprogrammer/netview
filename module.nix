@@ -63,6 +63,15 @@ in {
         default = null;
         description = "Runtime path to the secret REALITY site profiles and probe targets.";
       };
+      transferTests = mkOption {
+        type = types.attrs;
+        default = {};
+        description = "Direct and REALITY HTTPS targets with expected lengths and SHA-256 digests.";
+      };
+      retentionDays = mkOption {
+        type = types.ints.positive;
+        default = 180;
+      };
       topology = mkOption {type = types.attrs;};
       allowedNetworks = mkOption {
         type = types.listOf types.str;
@@ -114,8 +123,7 @@ in {
       systemd.timers.netview-probe = {
         wantedBy = ["timers.target"];
         timerConfig = {
-          OnBootSec = "10s";
-          OnUnitActiveSec = "60s";
+          OnCalendar = "*-*-* *:*:00";
           AccuracySec = "1s";
         };
       };
@@ -124,10 +132,11 @@ in {
         after = ["network-online.target"];
         wants = ["network-online.target"];
         path = [pkgs.curl pkgs.mihomo];
+        environment.RETENTION_DAYS = toString web.retentionDays;
         serviceConfig =
           sandbox
           // {
-            ExecStart = "${pkgs.python3}/bin/python3 ${./probe.py} %d/probes";
+            ExecStart = "${pkgs.python3}/bin/python3 ${cfg.package}/lib/netview/probe.py %d/probes ${pkgs.writeText "transfer-tests.json" (builtins.toJSON web.transferTests)}";
             LoadCredential = "probes:${web.probeFile}";
             User = "netview-probe";
             Group = config.services.nginx.group;
@@ -137,6 +146,25 @@ in {
           };
       };
       services.nginx.virtualHosts.${web.hostName}.locations."= /reachability.json".alias = "/var/lib/netview-probe/reachability.json";
+      systemd.services.netview-history = {
+        description = "Read-only Netview WAN history";
+        wantedBy = ["multi-user.target"];
+        serviceConfig = {
+          ExecStart = "${pkgs.python3}/bin/python3 ${cfg.package}/lib/netview/history.py";
+          User = "netview-fetch";
+          Group = config.services.nginx.group;
+          RuntimeDirectory = "netview-history";
+          RuntimeDirectoryMode = "0750";
+          UMask = "0007";
+          NoNewPrivileges = true;
+          ProtectHome = true;
+          ProtectSystem = "strict";
+          PrivateTmp = true;
+          RestrictAddressFamilies = ["AF_UNIX"];
+          Restart = "on-failure";
+        };
+      };
+      services.nginx.virtualHosts.${web.hostName}.locations."= /wan-history".proxyPass = "http://unix:/run/netview-history/api.sock";
     })
     (lib.mkIf web.enable {
       assertions = [

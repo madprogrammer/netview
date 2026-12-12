@@ -604,23 +604,234 @@ tbody tr:hover {
     font-size: 11px;
   }
 }
-#reach-time {
-  margin-left: auto;
+#reach {
+  scroll-margin-top: 12px;
+}
+#reach-time,
+#hint,
+#zone,
+.axis,
+.transfer small {
+  color: var(--muted);
   font-size: 12px;
+}
+.segmented,
+.tools,
+.time-controls,
+#inspector,
+.axis #ticks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.segmented {
+  background: #0d121c;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  margin-left: auto;
+}
+#reach button:not(.track),
+.tools select,
+.tools input {
+  color: #bac6db;
+  font:
+    500 12px Inter,
+    system-ui;
+  height: 32px;
+  padding: 0 12px;
+}
+#reach .segmented button {
+  height: 27px;
+}
+#reach .segmented button[aria-pressed="true"] {
+  color: #ded9ff;
+  background: #343051;
+}
+#live,
+.time-controls button,
+#inspector button,
+.tools input,
+.tools select {
+  border: 1px solid #354258;
+  background: #1a2130;
+  border-radius: 7px;
+}
+#reach #live[aria-pressed="true"] {
+  border-color: #2b5b51;
+  color: var(--mint);
+  background: #14312d;
+}
+#live:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 6px;
+}
+.timeline {
+  padding: 16px 24px 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.tools {
+  justify-content: space-between;
+  margin-bottom: 17px;
+}
+.tools .legend {
+  margin: 0;
+  gap: 12px;
+}
+#reach .time-controls button:hover,
+#inspector button:hover {
+  background: #343051;
+}
+#reach button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#reach button:is(#earlier, #later, #back-minute, #next-minute) {
+  font-size: 20px;
+  padding: 0;
+  width: 30px;
+}
+#reach button:is(#back-minute, #next-minute) {
+  height: 26px;
+}
+#inspector {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+#inspect-time {
+  font-size: 13px;
+  font-weight: 550;
+}
+#hint {
+  margin-left: auto;
+}
+.lane,
+.axis {
+  display: grid;
+  grid-template-columns: 162px minmax(0, 1fr) 64px;
+  gap: 14px;
+  align-items: center;
+  font-size: 12px;
+}
+.lane {
+  margin: 9px 0;
+}
+.arrow {
+  color: var(--muted);
+  padding: 0 3px;
+}
+.track {
+  width: 100%;
+  height: 21px;
+  border-radius: 4px;
+  position: relative;
+  background: repeating-linear-gradient(
+    120deg,
+    #212b3b,
+    #212b3b 3px,
+    #263043 3px,
+    #263043 5px
+  );
+  cursor: crosshair;
+}
+.track canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+.cursor {
+  position: absolute;
+  height: calc(100% + 6px);
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 4px #0e162a;
+  pointer-events: none;
+}
+.score,
+.axis span:last-child {
+  text-align: right;
+}
+#ticks {
+  justify-content: space-between;
+}
+.axis {
+  margin-top: 12px;
+}
+#wan-error {
+  color: var(--amber);
+  margin: 10px 0;
+}
+.transfer {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.transfer + .transfer {
+  margin-top: 5px;
+}
+#probes td:nth-child(2) {
+  font-weight: 500;
   color: var(--muted);
 }
-.history {
-  display: flex;
-  width: 180px;
-  flex-direction: row;
-  justify-content: flex-end;
-  background: #20293a;
-  height: 16px;
-  border-radius: 3px;
-  overflow: hidden;
+#probes td.down:nth-child(2) {
+  color: var(--red);
 }
-.history i {
-  width: 3px;
-  background: currentColor;
-  border-left: 1px solid var(--panel);
+#probes .up {
+  color: var(--mint);
+}
+@media (max-width: 1020px) {
+  .tools,
+  .wan-heading {
+    flex-wrap: wrap;
+  }
+  .tools .legend {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .timeline {
+    padding: 14px;
+  }
+  .lane,
+  .axis {
+    grid-template-columns: 108px minmax(0, 1fr) 43px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .arrow {
+    padding: 0;
+  }
+  .segmented {
+    order: 3;
+    margin: 0;
+  }
+  #live {
+    margin-left: auto;
+  }
+  #ticks span:nth-child(even) {
+    display: none;
+  }
+  .time-controls {
+    gap: 4px;
+    width: 100%;
+  }
+  #reach .tools input {
+    min-width: 0;
+    flex: 1;
+    padding: 0 4px;
+  }
+  #hint {
+    margin: 0;
+    width: 100%;
+  }
+  #reach .legend {
+    gap: 9px;
+  }
 }

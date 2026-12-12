@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Network topology · Netview</title>
     <link rel="stylesheet" href="style.css" />
+    <script defer src="wan.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -53,22 +54,94 @@
         </div>
       </section>
       <section class="panel" id="reach" hidden>
-        <div class="heading">
+        <div class="heading wan-heading">
           <h2>WAN reachability</h2>
           <span id="reach-time"></span>
+          <div
+            id="windows"
+            class="segmented"
+            role="group"
+            aria-label="Time range"
+          >
+            <button value="60" aria-pressed="true">1h</button>
+            <button value="360">6h</button>
+            <button value="1440">24h</button>
+            <button value="10080">7d</button>
+            <button value="43200">30d</button>
+          </div>
+          <button id="live" aria-pressed="true">Live</button>
+        </div>
+        <div class="timeline">
+          <div class="tools">
+            <select id="metric" aria-label="Timeline metric">
+              <option value="reality">REALITY · full transfer</option>
+              <option value="auth">REALITY · exit IP</option>
+              <option value="health">Health endpoint</option>
+              <option value="https">Direct HTTPS</option>
+              <option value="tcp">TCP 443</option>
+            </select>
+            <div class="legend">
+              <span class="up">Passed</span><span class="degraded">Mixed</span>
+              <span class="down">Failed</span
+              ><span class="unknown">No data</span>
+            </div>
+            <div class="time-controls">
+              <button
+                id="earlier"
+                title="Previous window"
+                aria-label="Previous window"
+              >
+                ‹
+              </button>
+              <input
+                id="moment"
+                type="datetime-local"
+                aria-label="Inspect date and minute"
+              />
+              <button id="jump">Go</button>
+              <button id="later" title="Next window" aria-label="Next window">
+                ›
+              </button>
+            </div>
+          </div>
+          <div id="wan-error" role="status" hidden></div>
+          <div id="lanes"></div>
+          <div class="axis">
+            <span id="zone"></span>
+            <div id="ticks"></div>
+            <span>Passed</span>
+          </div>
+          <div id="inspector">
+            <button
+              id="back-minute"
+              title="Previous minute"
+              aria-label="Previous minute"
+            >
+              ‹
+            </button>
+            <strong id="inspect-time"></strong>
+            <button
+              id="next-minute"
+              title="Next minute"
+              aria-label="Next minute"
+            >
+              ›
+            </button>
+            <span id="hint"></span>
+          </div>
         </div>
         <div class="scroll">
           <table>
             <thead>
               <tr>
-                <th>From</th>
-                <th>Gateway</th>
+                <th>Path</th>
                 <th>TCP 443</th>
-                <th>HTTPS</th>
+                <th>Health</th>
+                <th>Direct HTTPS</th>
                 <th>REALITY</th>
                 <th>Observed exit</th>
-                <th>Last REALITY success</th>
-                <th>Last 60 REALITY checks</th>
+                <th>Proxy downloads</th>
+                <th>Last REALITY pass</th>
               </tr>
             </thead>
             <tbody id="probes"></tbody>

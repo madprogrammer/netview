@@ -73,4 +73,30 @@ Set `services.netview.dashboard.topology.probes.branch = [ "edge" ];` for a rout
 
 Each server and port must route to the intended gateway's TCP/443 through that site's WAN. A private, source-restricted forward can provide this path. Verify the source address from the destination before interpreting results. TCP timing includes the path to the site. Loss of the private path can affect every check at that site.
 
-Once a minute the dashboard host opens a TCP connection, requests the health URL with normal TLS verification over the same path, then launches an isolated Mihomo client for a fresh REALITY session. The last check passes only if the HTTPS echo service returns a JSON `ip` in the configured exit list. An outage at the echo service or exit can also cause that check to fail. The latest 60 results and last successful REALITY time persist under `/var/lib/netview-probe`. The UI marks results older than 150 seconds unknown.
+Once a minute the dashboard host checks TCP, requests the health URL with normal TLS verification, and launches an isolated Mihomo client for a fresh REALITY session. The exit check requires the HTTPS echo service to return a JSON `ip` in the configured exit list. Live readings expire after 150 seconds.
+
+To catch connections that stall after a small response, configure stable, non-secret HTTPS files larger than the suspected cutoff. Use the exact lengths and lowercase SHA-256 digests of the uncompressed bodies. These URLs enter the Nix store. Keep client credentials in `probeFile`.
+
+```nix
+services.netview.dashboard = {
+  retentionDays = 180;
+  transferTests = {
+    direct = {
+      url = "https://health.example.org/test.bin";
+      bytes = 32768;
+      sha256 = "<hex digest>";
+    };
+    reality = [
+      { url = "https://downloads.example.org/test.bin"; bytes = 65536; sha256 = "<hex digest>"; }
+    ];
+  };
+};
+```
+
+Direct HTTPS connects through the site's forward while preserving the original hostname and certificate checks. Without transfer tests it uses the health response. A full REALITY pass requires the expected exit and every proxy download. Transfers require HTTP 200, the expected byte count and a matching digest. A changed file or an upstream outage can fail a check even on a working WAN. Update the digest and length when the file changes.
+
+## WAN history
+
+Select a metric and a window from one hour to 30 days. Hover for counts or select a time to inspect all paths. A mixed interval opens at its first failure. Enter a date and minute in the browser's local time zone and use **Go** for an exact sample. **Live** resumes tracking. Only measured samples count towards the pass percentage. Stripes indicate missing data.
+
+The probe keeps 180 days by default in `/var/lib/netview-probe/history.sqlite`. On upgrade it imports the previous rolling results as exit-IP checks. Transfer measurements start with the first new probe. Nginx serves the read-only history API under the dashboard allowlist. The database and client profiles stay outside the web root.

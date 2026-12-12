@@ -5,7 +5,9 @@
   ...
 }:
 runCommand "netview" {} ''
-  mkdir -p $out/bin $out/share/netview
+  mkdir -p $out/bin $out/share/netview $out/lib/netview
+  cp ${./probe.py} $out/lib/netview/probe.py
+  cp ${./history.py} $out/lib/netview/history.py
   cp ${./web}/* $out/share/netview/
   font=$(find ${inter}/share/fonts -iname '*variable*.ttf' ! -iname '*italic*' | head -1)
   test -n "$font"
