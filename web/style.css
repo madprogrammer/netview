@@ -604,3 +604,23 @@ tbody tr:hover {
     font-size: 11px;
   }
 }
+#reach-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.history {
+  display: flex;
+  width: 180px;
+  flex-direction: row;
+  justify-content: flex-end;
+  background: #20293a;
+  height: 16px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.history i {
+  width: 3px;
+  background: currentColor;
+  border-left: 1px solid var(--panel);
+}

@@ -52,6 +52,29 @@
           <div id="nodes"></div>
         </div>
       </section>
+      <section class="panel" id="reach" hidden>
+        <div class="heading">
+          <h2>WAN reachability</h2>
+          <span id="reach-time"></span>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>From</th>
+                <th>Gateway</th>
+                <th>TCP 443</th>
+                <th>HTTPS</th>
+                <th>REALITY</th>
+                <th>Observed exit</th>
+                <th>Last REALITY success</th>
+                <th>Last 60 REALITY checks</th>
+              </tr>
+            </thead>
+            <tbody id="probes"></tbody>
+          </table>
+        </div>
+      </section>
       <section class="panel" id="links">
         <div class="heading">
           <h2>Links <small id="count"></small></h2>

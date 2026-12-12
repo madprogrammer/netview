@@ -58,6 +58,11 @@ in {
         default = "localhost";
       };
       identityFile = mkOption {type = types.str;};
+      probeFile = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Runtime path to the secret REALITY site profiles and probe targets.";
+      };
       topology = mkOption {type = types.attrs;};
       allowedNetworks = mkOption {
         type = types.listOf types.str;
@@ -99,6 +104,39 @@ in {
             RestrictAddressFamilies = ["AF_UNIX" "AF_NETLINK" "AF_INET" "AF_INET6"];
           };
       };
+    })
+    (lib.mkIf (web.enable && web.probeFile != null) {
+      users.groups.netview-probe = {};
+      users.users.netview-probe = {
+        isSystemUser = true;
+        group = "netview-probe";
+      };
+      systemd.timers.netview-probe = {
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "10s";
+          OnUnitActiveSec = "60s";
+          AccuracySec = "1s";
+        };
+      };
+      systemd.services.netview-probe = {
+        description = "Verify gateway reachability through each WAN";
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        path = [pkgs.curl pkgs.mihomo];
+        serviceConfig =
+          sandbox
+          // {
+            ExecStart = "${pkgs.python3}/bin/python3 ${./probe.py} %d/probes";
+            LoadCredential = "probes:${web.probeFile}";
+            User = "netview-probe";
+            Group = config.services.nginx.group;
+            StateDirectory = "netview-probe";
+            StateDirectoryMode = "0750";
+            TimeoutStartSec = "50s";
+          };
+      };
+      services.nginx.virtualHosts.${web.hostName}.locations."= /reachability.json".alias = "/var/lib/netview-probe/reachability.json";
     })
     (lib.mkIf web.enable {
       assertions = [

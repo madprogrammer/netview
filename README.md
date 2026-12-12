@@ -47,3 +47,30 @@ The collector reads local JSON produced by an existing failover controller and a
 - `/var/lib/egress-health/status.json` contains `{"checked_at":1700000000,"ok":true,"uplink":"west","exit_ip":"198.51.100.1"}`.
 
 Inspect `netview-collect.service` on the gateways and `netview-<gateway ID>.service` on the dashboard host with `journalctl -u`.
+
+## Optional WAN checks
+
+Set `services.netview.dashboard.topology.probes.branch = [ "edge" ];` for a router and gateway from your topology, and set `services.netview.dashboard.probeFile` to a runtime secret with this JSON shape.
+
+```json
+{
+  "health": "https://health.example.org/health",
+  "echo": "https://echo.example.org/json",
+  "exits": ["198.51.100.1"],
+  "sites": {
+    "branch": {
+      "edge": {
+        "type": "vless", "server": "192.0.2.2", "port": 44001,
+        "uuid": "<client UUID>", "network": "tcp", "tls": true,
+        "flow": "xtls-rprx-vision", "client-fingerprint": "firefox",
+        "servername": "edge.example.org",
+        "reality-opts": {"public-key": "<server public key>", "short-id": "<short ID>"}
+      }
+    }
+  }
+}
+```
+
+Each server and port must route to the intended gateway's TCP/443 through that site's WAN. A private, source-restricted forward can provide this path. Verify the source address from the destination before interpreting results. TCP timing includes the path to the site. Loss of the private path can affect every check at that site.
+
+Once a minute the dashboard host opens a TCP connection, requests the health URL with normal TLS verification over the same path, then launches an isolated Mihomo client for a fresh REALITY session. The last check passes only if the HTTPS echo service returns a JSON `ip` in the configured exit list. An outage at the echo service or exit can also cause that check to fail. The latest 60 results and last successful REALITY time persist under `/var/lib/netview-probe`. The UI marks results older than 150 seconds unknown.

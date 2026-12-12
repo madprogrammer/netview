@@ -329,6 +329,50 @@ function renderTable() {
     .join("");
 }
 
+let reachability;
+
+function renderReachability() {
+  const panel = $("reach");
+  panel.hidden = !topology.probes;
+  if (panel.hidden) return;
+  const fresh = recent(reachability?.time, 150);
+  $("reach-time").textContent = fresh
+    ? "Tested " + age(reachability.time)
+    : "Waiting for fresh results";
+  const rows = [];
+  for (const [site, targets] of entries(topology.probes)) {
+    for (const target of targets) {
+      const row = reachability?.sites?.[site]?.[target];
+      const result = fresh ? row : null;
+      const tcp = result?.tcp == null ? "unknown" : result.tcp ? "up" : "down";
+      const reality =
+        result?.ok == null ? "unknown" : result.ok ? "up" : "down";
+      const https =
+        result?.https == null ? "unknown" : result.https ? "up" : "down";
+      const last = row?.lastSuccess;
+      const stamp = last ? new Date(last * 1000).toLocaleString() : "";
+      const history = (row?.history ?? [])
+        .map(([time, ok]) => {
+          const color = ok == null ? "unknown" : ok ? "up" : "down";
+          const when = new Date(time * 1000).toLocaleTimeString();
+          return `<i class="${color}" title="${escapeText(when)} · ${labels[color]}"></i>`;
+        })
+        .join("");
+      rows.push(`<tr>
+        <td>${escapeText(topology.routers[site].name)}</td>
+        <td>${escapeText(topology.gateways[target].name)}</td>
+        <td class="${tcp}">${tcp === "up" ? result.ms + " ms" : labels[tcp]}</td>
+        <td class="${https}">${labels[https]}</td>
+        <td><span class="badge ${reality}">${labels[reality]}</span></td>
+        <td><code>${escapeText(result?.exit)}</code></td>
+        <td title="${escapeText(stamp)}">${last ? age(last) : "—"}</td>
+        <td><div class="history">${history}</div></td>
+      </tr>`);
+    }
+  }
+  $("probes").innerHTML = rows.join("");
+}
+
 function render() {
   if (!topology) return;
   const routers = entries(topology.routers).sort((a, b) =>
@@ -353,6 +397,7 @@ function render() {
     : "Using last snapshot · refresh failed for " + failed.join(", ");
   renderMetrics();
   renderNodes(exits);
+  renderReachability();
   renderTable();
   renderedAt = now();
 }
@@ -383,6 +428,13 @@ async function refresh() {
         }
       }),
     );
+    if (topology.probes) {
+      try {
+        reachability = await read("reachability.json");
+      } catch {
+        failed.push("WAN probes");
+      }
+    }
     lastRefresh = now();
     render();
   } catch (error) {
