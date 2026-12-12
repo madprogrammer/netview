@@ -94,6 +94,7 @@ in {
             ExecStart = "${cfg.package}/bin/netview-collect ${pkgs.writeText "peers.json" (builtins.toJSON src.peers)}";
             RuntimeDirectory = "netview";
             Group = "netview-reader";
+            SupplementaryGroups = lib.optional config.services.bird.enable "bird";
             CapabilityBoundingSet = ["CAP_NET_ADMIN" "CAP_DAC_READ_SEARCH"];
             RestrictAddressFamilies = ["AF_UNIX" "AF_NETLINK" "AF_INET" "AF_INET6"];
           };
@@ -106,6 +107,11 @@ in {
           message = "Use simple gateway IDs in Netview.";
         }
       ];
+      users.groups.netview-fetch = {};
+      users.users.netview-fetch = {
+        isSystemUser = true;
+        group = "netview-fetch";
+      };
       systemd.timers = perGateway (_: _: timer);
       systemd.services = perGateway (id: node: {
         description = "Fetch ${id} network snapshot";
@@ -115,8 +121,8 @@ in {
         serviceConfig =
           sandbox
           // {
-            RuntimeDirectory = "netview-${id}";
-            DynamicUser = true;
+            RuntimeDirectory = "netview-data-${id}";
+            User = "netview-fetch";
             Group = config.services.nginx.group;
             LoadCredential = "identity:${web.identityFile}";
           };
@@ -145,7 +151,7 @@ in {
           }
           // lib.mapAttrs' (id: _:
             lib.nameValuePair "= /${id}.json" {
-              alias = "/run/netview-${id}/status.json";
+              alias = "/run/netview-data-${id}/status.json";
             })
           sources;
       };
