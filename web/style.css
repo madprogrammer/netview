@@ -279,12 +279,65 @@ h2 {
 #paths .dim {
   opacity: 0.16;
 }
+#paths .dim:hover {
+  opacity: 1;
+}
+.connection {
+  pointer-events: visiblePainted;
+}
+.connection:hover .line {
+  stroke-width: 3;
+}
+#paths:has(.connection:hover) .connection:not(:hover) {
+  opacity: 0.24;
+}
+.meter rect {
+  fill: #151e2b;
+  stroke: #39475b;
+}
+.connection:hover .meter rect {
+  stroke: currentColor;
+}
+.meter text {
+  pointer-events: none;
+  text-anchor: middle;
+  fill: #e9edf7;
+  font-size: 11px;
+  font-weight: 570;
+}
+.meter text:is(.rx, .tx) {
+  fill: currentColor;
+  font-family: inherit;
+  font-weight: 500;
+}
+.traffic-key {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  padding: 11px 24px;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12px;
+}
+.traffic-key span:last-child {
+  margin-left: auto;
+}
+.mobile-traffic {
+  display: none;
+}
+#rows small {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+}
 #nodes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 11%;
-  padding: 21px 5% 27px;
+  gap: clamp(164px, 17vw, 270px);
+  padding: 21px 3% 27px;
   position: relative;
+  pointer-events: none;
 }
 .column {
   display: flex;
@@ -296,6 +349,7 @@ h2 {
   justify-content: space-around;
   flex: 1;
   gap: 13px;
+  min-height: var(--exit-height);
 }
 h3 {
   text-transform: uppercase;
@@ -306,8 +360,9 @@ h3 {
   text-align: center;
 }
 .node {
+  pointer-events: auto;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px 12px;
   width: 100%;
   text-align: left;
@@ -355,6 +410,13 @@ h3 {
 .identity {
   display: grid;
   gap: 4px;
+  overflow-wrap: anywhere;
+}
+.node .badge {
+  align-self: start;
+}
+.identity code {
+  margin-right: -48px;
 }
 strong {
   color: #f3f5ff;
@@ -468,15 +530,10 @@ tbody tr:hover {
 [hidden] {
   display: none !important;
 }
-@media (min-width: 1500px) {
+@media (max-width: 1430px) {
   #nodes {
-    padding-inline: 7%;
-  }
-}
-@media (max-width: 1220px) {
-  #nodes {
-    gap: 7%;
-    padding-inline: 3%;
+    gap: clamp(160px, 15vw, 212px);
+    padding-inline: 2%;
   }
   .node,
   .node.gateway {
@@ -494,13 +551,13 @@ tbody tr:hover {
     gap: 6px;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1250px) {
   .glyph {
     display: none;
   }
   .node,
   .node.gateway {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .metric:last-child .value {
     flex-wrap: wrap;
@@ -508,14 +565,26 @@ tbody tr:hover {
   .value span {
     font-size: 11px;
   }
-  .detail span:last-child {
-    margin-left: 0;
-  }
   .legend {
     gap: 10px;
   }
 }
-@media (max-width: 800px) {
+@media (min-width: 981px) and (max-width: 1110px) {
+  .node .badge {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+  .node strong {
+    font-size: 13px;
+  }
+  .node code {
+    font-size: 11px;
+  }
+  .node .detail {
+    font-size: 10px;
+  }
+}
+@media (max-width: 980px) {
   .crumb,
   .divider,
   #paths {
@@ -538,15 +607,36 @@ tbody tr:hover {
   }
   .stack {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+    min-height: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr));
     gap: 10px;
+  }
+  .mobile-traffic {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+    font-size: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #323c4f;
+    color: #e9edf7;
+  }
+  .mobile-traffic b {
+    font-weight: 550;
+    text-align: right;
+  }
+  .traffic-key {
+    padding-inline: 14px;
+  }
+  .traffic-key span:last-child {
+    margin-left: 0;
   }
   .glyph {
     display: grid;
   }
   .node,
   .node.gateway {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .heading {
     flex-wrap: wrap;

@@ -52,6 +52,12 @@
           <svg id="paths" aria-hidden="true"></svg>
           <div id="nodes"></div>
         </div>
+        <div class="traffic-key">
+          <span>At each gateway</span>
+          <span class="rx">↓ RX</span><span class="tx">↑ TX</span>
+          <span>Rates over ~15s</span>
+          <span>Total = RX + TX since peer counter reset</span>
+        </div>
       </section>
       <section class="panel" id="reach" hidden>
         <div class="heading wan-heading">
@@ -169,6 +175,7 @@
                 <th>Prefixes out</th>
                 <th>↓ RX</th>
                 <th>↑ TX</th>
+                <th>Total traffic</th>
                 <th>Exit probe</th>
                 <th>State</th>
               </tr>

@@ -55,15 +55,38 @@ function age(stamp) {
   return Math.floor(seconds / 3600) + "h ago";
 }
 
-function rate(bytes) {
-  if (bytes == null) return "—";
-  const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+function quantity(value, units) {
+  if (!Number.isFinite(value)) return "—";
   let i = 0;
-  while (bytes >= 1000 && i < units.length - 1) {
-    bytes /= 1000;
+  while (value >= 1000 && i < units.length - 1) {
+    value /= 1000;
     i++;
   }
-  return bytes.toFixed(i ? 1 : 0) + " " + units[i];
+  return (
+    value.toFixed(!i || value >= 100 ? 0 : value >= 10 ? 1 : 2) + " " + units[i]
+  );
+}
+
+const volume = (bytes) => quantity(bytes, ["B", "kB", "MB", "GB", "TB", "PB"]);
+const rate = (bytes) =>
+  quantity(Number.isFinite(bytes) ? bytes * 8 : null, [
+    "b/s",
+    "kb/s",
+    "Mb/s",
+    "Gb/s",
+    "Tb/s",
+  ]);
+const exact = (bytes) =>
+  Number.isFinite(bytes) ? bytes.toLocaleString("en-US") + " B" : "—";
+
+function traffic(peer) {
+  const bytes = sum([peer?.rx, peer?.tx]);
+  return {
+    total: volume(bytes),
+    rx: rate(peer?.rxRate),
+    tx: rate(peer?.txRate),
+    detail: `RX ${exact(peer?.rx)} · TX ${exact(peer?.tx)} · Total ${exact(bytes)}`,
+  };
 }
 
 function linkFor(gateway, id, node, exit) {
@@ -86,7 +109,19 @@ function linkFor(gateway, id, node, exit) {
     if ((node.bgp && !bgp?.state) || (exit && probe == null)) state = "unknown";
     else if (node.bgp && bgp.state !== "Established") state = "degraded";
   }
-  return { gateway, id, node, exit, peer, tunnel, bgp, probe, active, state };
+  return {
+    gateway,
+    id,
+    node,
+    exit,
+    peer,
+    traffic: traffic(peer),
+    tunnel,
+    bgp,
+    probe,
+    active,
+    state,
+  };
 }
 
 function groupState(group) {
@@ -145,12 +180,19 @@ function renderMetrics() {
     );
 }
 
-function card(id, node, type, state, badge, detail, note) {
+function card(id, node, type, state, badge, detail, note, connections = []) {
+  const mobile = connections
+    .map(
+      ({ gateway, traffic: t }) => `<span class="mobile-traffic">
+  <span>${escapeText(topology.gateways[gateway].name)}</span>
+  <b>${t.total}</b><span class="rx">↓ ${t.rx}</span><span class="tx">↑ ${t.tx}</span></span>`,
+    )
+    .join("");
   return `<button class="node ${type} ${state}" data-id="${escapeText(id)}" aria-pressed="${selected === id}">
     <span class="glyph">${icon(type)}</span>
     <span class="identity"><strong>${escapeText(node.name)}</strong><code>${escapeText(node.address)}</code></span>
     <span class="badge ${state}">${escapeText(badge)}</span>
-    <span class="detail">${detail}<span>${escapeText(note)}</span></span></button>`;
+    <span class="detail">${detail}<span>${escapeText(note)}</span></span>${mobile}</button>`;
 }
 
 function gatewayState(id) {
@@ -178,8 +220,9 @@ function renderNodes(exitsInOrder) {
         "router",
         l.state,
         labels[l.state],
-        `<span class="rx">↓ ${rate(l.peer?.rxRate)}</span><span class="tx">↑ ${rate(l.peer?.txRate)}</span>`,
+        `<code>${escapeText(l.peer?.interface)}</code>`,
         status,
+        [l],
       );
     });
   const gateways = entries(topology.gateways).map(([id, node]) => {
@@ -216,6 +259,7 @@ function renderNodes(exitsInOrder) {
       badge,
       `<span>${passing}/${group.length} probes passed</span>`,
       active ? `${active} selected` : state === "down" ? "Unavailable" : "",
+      group,
     );
   });
   const columns = [
@@ -223,6 +267,11 @@ function renderNodes(exitsInOrder) {
     ["Gateways", gateways],
     ["Egress exits", exits],
   ];
+  // Reserve one label row for every gateway-to-exit connection.
+  $("nodes").style.setProperty(
+    "--exit-height",
+    gateways.length * exits.length * 74 + "px",
+  );
   const focus = document.activeElement?.dataset.id;
   $("nodes").innerHTML = columns
     .map(
@@ -241,6 +290,8 @@ function drawPaths() {
   const canvas = $("paths").getBoundingClientRect();
   if (!canvas.width || !links.length) return;
   const boxes = (id) => nodeElement(id).getBoundingClientRect();
+  const egress = links.filter((l) => l.exit);
+  const stack = $("nodes").querySelector(".stack").getBoundingClientRect();
   const ordered = [...links].sort(
     (a, b) => Number(a.state === "up") - Number(b.state === "up"),
   );
@@ -282,12 +333,33 @@ function drawPaths() {
               (l) => !l.exit && l.gateway === link.gateway,
               (l) => l.id,
             ));
-      const bend = (end - x) * 0.54;
-      const path = `M${x} ${y} C${x + bend} ${y} ${end - bend} ${dest} ${end} ${dest}`;
+      // Give crossing links separate labels and route through each label.
+      const midY = link.exit
+        ? stack.top -
+          canvas.top +
+          ((egress.indexOf(link) + 0.5) * stack.height) / egress.length
+        : y;
+      const midX = x + (end - x) * (link.exit ? 0.43 : 0.54);
+      const curve = (x1, y1, x2, y2) => {
+        const half = (x1 + x2) / 2;
+        return `M${x1} ${y1} C${half} ${y1} ${half} ${y2} ${x2} ${y2}`;
+      };
+      const path =
+        curve(x, y, midX - 54, midY) + curve(midX + 54, midY, end, dest);
       const dim = selected && ![link.gateway, link.id].includes(selected);
-      return `<g class="${link.state} ${dim ? "dim" : ""}"><path class="outline" d="${path}"/>
+      const t = link.traffic;
+      const title = `${topology.gateways[link.gateway].name} ↔ ${link.node.name}\n${t.detail}`;
+      return `<g class="connection ${link.state} ${dim ? "dim" : ""}">
+      <title>${escapeText(title)}</title>
+      <path class="outline" d="${path}"/>
       <path class="line" d="${path}"/><circle cx="${x}" cy="${y}" r="3.5"/>
-      <circle cx="${end}" cy="${dest}" r="3.5"/></g>`;
+      <circle cx="${end}" cy="${dest}" r="3.5"/>
+      <g class="meter" transform="translate(${midX} ${midY})">
+        <rect x="-54" y="-29" width="108" height="58" rx="8"/>
+        <text y="-12">${t.total} total</text>
+        <text class="rx" y="4">↓ ${t.rx}</text>
+        <text class="tx" y="20">↑ ${t.tx}</text>
+      </g></g>`;
     })
     .join("");
 }
@@ -322,7 +394,9 @@ function renderTable() {
     <td class="${l.tunnel === "down" ? "down" : ""}">${age(l.peer?.handshake)}</td>
     <td class="${l.bgp?.state === "Established" ? "up" : ""}">${escapeText(l.bgp?.state)}</td>
     <td>${l.bgp?.exported?.toLocaleString("en-US") ?? "—"}</td>
-    <td class="rx">${rate(l.peer?.rxRate)}</td><td class="tx">${rate(l.peer?.txRate)}</td>
+    <td class="rx" title="${exact(l.peer?.rx)}">${l.traffic.rx}<small>${volume(l.peer?.rx)}</small></td>
+    <td class="tx" title="${exact(l.peer?.tx)}">${l.traffic.tx}<small>${volume(l.peer?.tx)}</small></td>
+    <td title="${l.traffic.detail}">${l.traffic.total}</td>
     <td>${l.probe == null ? "—" : l.probe ? "Passed" : "Failed"}</td>
     <td><span class="badge ${l.state}">${labels[l.state]}</span></td></tr>`,
     )

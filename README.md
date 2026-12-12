@@ -2,6 +2,12 @@
 
 A private, read-only NixOS dashboard for BIRD 2, WireGuard or AmneziaWG, and egress probes. Select a node to filter its links. Traffic rates use successive transfer counters as seen from each gateway. A handshake is recent for 180 seconds. Snapshots older than 60 seconds become unknown, including when browser refresh is paused.
 
+## Link traffic
+
+Each connection shows the total bytes transferred and the latest receive and transmit rates at the gateway. Rates use decimal bits per second averaged over the last collector interval (normally 15 seconds). Totals use decimal bytes and sum both directions since the WireGuard peer counters were last reset. Recreating a peer or restarting its gateway can reset the totals. Each tunnel is measured separately, so a forwarded packet can contribute to multiple links.
+
+Hover a connection to see both endpoints and the exact byte counts. The Links table separates received and transmitted volumes. Missing or stale measurements appear as a dash. After a counter drops the affected rate stays unavailable until a new interval has been measured.
+
 ## Installation
 
 Build with `nix build` on x86_64-linux or aarch64-linux. Add the flake as `inputs.netview` and import `inputs.netview.nixosModules.default` on the gateways and dashboard host.
