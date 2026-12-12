@@ -1,0 +1,154 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (lib) mkOption types;
+  cfg = config.services.netview;
+  src = cfg.collector;
+  web = cfg.dashboard;
+  timer = {
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnBootSec = "5s";
+      OnUnitActiveSec = "15s";
+      AccuracySec = "1s";
+    };
+  };
+  sandbox = {
+    Type = "oneshot";
+    NoNewPrivileges = true;
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    PrivateTmp = true;
+    UMask = "0027";
+    TimeoutStartSec = "14s";
+    RuntimeDirectoryPreserve = "yes";
+    RuntimeDirectoryMode = "0750";
+  };
+  paths = pkgs.writeText "topology.json" (builtins.toJSON web.topology);
+  sources =
+    if web.enable
+    then web.topology.gateways
+    else {};
+  perGateway = f:
+    lib.mapAttrs' (id: node:
+      lib.nameValuePair "netview-${id}" (f id node))
+    sources;
+in {
+  options.services.netview = {
+    package = mkOption {
+      type = types.package;
+      default = pkgs.callPackage ./package.nix {};
+    };
+    collector = {
+      enable = lib.mkEnableOption "Netview read-only snapshot collection";
+      tool = mkOption {
+        type = types.enum ["awg" "wg"];
+        default = "awg";
+      };
+      readerKey = mkOption {type = types.str;};
+      peers = mkOption {type = types.attrsOf types.attrs;};
+    };
+    dashboard = {
+      enable = lib.mkEnableOption "Netview topology dashboard";
+      hostName = mkOption {
+        type = types.str;
+        default = "localhost";
+      };
+      identityFile = mkOption {type = types.str;};
+      topology = mkOption {type = types.attrs;};
+      allowedNetworks = mkOption {
+        type = types.listOf types.str;
+        default = ["127.0.0.1" "::1"];
+      };
+    };
+  };
+  config = lib.mkMerge [
+    (lib.mkIf src.enable {
+      users.groups.netview-reader = {};
+      users.users.netview-reader = {
+        group = "netview-reader";
+        isSystemUser = true;
+        shell = pkgs.bash;
+        openssh.authorizedKeys.keys = [
+          ''restrict,command="${pkgs.coreutils}/bin/cat /run/netview/status.json" ${lib.trim src.readerKey}''
+        ];
+      };
+      systemd.timers.netview-collect = timer;
+      systemd.services.netview-collect = {
+        description = "Snapshot network links and BGP sessions";
+        environment.NETVIEW_TOOL = src.tool;
+        path = [
+          pkgs.bird2
+          (
+            if src.tool == "awg"
+            then pkgs.amneziawg-tools
+            else pkgs.wireguard-tools
+          )
+        ];
+        serviceConfig =
+          sandbox
+          // {
+            ExecStart = "${cfg.package}/bin/netview-collect ${pkgs.writeText "peers.json" (builtins.toJSON src.peers)}";
+            RuntimeDirectory = "netview";
+            Group = "netview-reader";
+            CapabilityBoundingSet = ["CAP_NET_ADMIN" "CAP_DAC_READ_SEARCH"];
+            RestrictAddressFamilies = ["AF_UNIX" "AF_NETLINK" "AF_INET" "AF_INET6"];
+          };
+      };
+    })
+    (lib.mkIf web.enable {
+      assertions = [
+        {
+          assertion = lib.all (id: builtins.match "[a-zA-Z0-9_-]+" id != null) (builtins.attrNames sources);
+          message = "Use simple gateway IDs in Netview.";
+        }
+      ];
+      systemd.timers = perGateway (_: _: timer);
+      systemd.services = perGateway (id: node: {
+        description = "Fetch ${id} network snapshot";
+        after = ["network-online.target"];
+        wants = ["network-online.target"];
+        path = [pkgs.openssh pkgs.coreutils pkgs.jq];
+        serviceConfig =
+          sandbox
+          // {
+            RuntimeDirectory = "netview-${id}";
+            DynamicUser = true;
+            Group = config.services.nginx.group;
+            LoadCredential = "identity:${web.identityFile}";
+          };
+        script = ''
+          cd "$RUNTIME_DIRECTORY"
+          ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=6 \
+            -o IdentitiesOnly=yes -o HostKeyAlias=${lib.escapeShellArg id} \
+            -i "$CREDENTIALS_DIRECTORY/identity" \
+            ${lib.escapeShellArg "netview-reader@${node.address}"} > snapshot.tmp
+          jq -e '(.time | type == "number") and (.links | type == "object")' snapshot.tmp >/dev/null
+          mv snapshot.tmp status.json
+        '';
+      });
+      services.nginx.enable = true;
+      services.nginx.virtualHosts.${web.hostName} = {
+        root = "${cfg.package}/share/netview";
+        extraConfig = ''
+          ${lib.concatMapStringsSep "\n" (network: "allow ${network};") web.allowedNetworks}
+          deny all;
+          add_header Cache-Control "no-store" always;
+          add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" always;
+        '';
+        locations =
+          {
+            "= /topology.json".alias = "${paths}";
+          }
+          // lib.mapAttrs' (id: _:
+            lib.nameValuePair "= /${id}.json" {
+              alias = "/run/netview-${id}/status.json";
+            })
+          sources;
+      };
+    })
+  ];
+}

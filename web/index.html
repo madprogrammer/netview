@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Network topology · Netview</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg
+            viewBox="0 0 32 32"
+            width="30"
+            height="30"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3.5"
+            stroke-linejoin="round"
+          >
+            <path d="M4 23V10L16 3l12 7v12l-12 7-6-3.5V14l12 7V10" />
+          </svg>
+          Netview
+        </div>
+        <span class="divider"></span><span class="crumb">Network overview</span>
+        <div class="controls">
+          <span id="updated" role="status">Connecting…</span>
+          <button id="auto" aria-pressed="true"><i></i>Auto · 15s</button>
+          <button
+            id="refresh"
+            aria-label="Refresh snapshots"
+            title="Refresh snapshots"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="warning" role="alert" hidden></div>
+      <section id="metrics" aria-label="Network summary"></section>
+      <section class="panel">
+        <div class="heading">
+          <h1>Network topology</h1>
+          <div class="legend">
+            <span class="up">Up</span><span class="degraded">Degraded</span>
+            <span class="down">Down</span><span class="unknown">Unknown</span>
+          </div>
+        </div>
+        <div id="map">
+          <svg id="paths" aria-hidden="true"></svg>
+          <div id="nodes"></div>
+        </div>
+      </section>
+      <section class="panel" id="links">
+        <div class="heading">
+          <h2>Links <small id="count"></small></h2>
+          <button id="clear" hidden></button>
+          <div id="filters" role="group" aria-label="Filter links">
+            <button aria-pressed="true">All</button><button>Routers</button
+            ><button>BGP</button><button>Egress</button><button>Issues</button>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Gateway</th>
+                <th>Peer</th>
+                <th>Interface</th>
+                <th>Handshake</th>
+                <th>BGP</th>
+                <th>Prefixes out</th>
+                <th>↓ RX</th>
+                <th>↑ TX</th>
+                <th>Exit probe</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden>No links match this filter.</p>
+      </section>
+    </main>
+  </body>
+</html>
