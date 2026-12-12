@@ -145,7 +145,6 @@ in {
             TimeoutStartSec = "50s";
           };
       };
-      services.nginx.virtualHosts.${web.hostName}.locations."= /reachability.json".alias = "/var/lib/netview-probe/reachability.json";
       systemd.services.netview-history = {
         description = "Read-only Netview WAN history";
         wantedBy = ["multi-user.target"];
@@ -164,7 +163,10 @@ in {
           Restart = "on-failure";
         };
       };
-      services.nginx.virtualHosts.${web.hostName}.locations."= /wan-history".proxyPass = "http://unix:/run/netview-history/api.sock";
+      services.nginx.virtualHosts.${web.hostName}.locations = {
+        "= /reachability.json".alias = "/var/lib/netview-probe/reachability.json";
+        "= /wan-history".proxyPass = "http://unix:/run/netview-history/api.sock";
+      };
     })
     (lib.mkIf web.enable {
       assertions = [
